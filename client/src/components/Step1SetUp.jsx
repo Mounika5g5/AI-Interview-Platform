@@ -18,6 +18,7 @@ function Step1SetUp({ onStart }) {
     const [role, setRole] = useState("");
     const [experience, setExperience] = useState("");
     const [mode, setMode] = useState("Technical");
+    const [duration, setDuration] = useState(15);
     const [resumeFile, setResumeFile] = useState(null);
     const [loading, setLoading] = useState(false);
     const [projects, setProjects] = useState([]);
@@ -57,7 +58,7 @@ function Step1SetUp({ onStart }) {
     const handleStart = async () => {
         setLoading(true)
         try {
-           const result = await axios.post(ServerUrl + "/api/interview/generate-questions" , {role, experience, mode , resumeText, projects, skills } , {withCredentials:true}) 
+           const result = await axios.post(ServerUrl + "/api/interview/start" , {role, experience, mode , resumeText, projects, skills, duration } , {withCredentials:true}) 
            console.log(result.data)
            if(userData){
             dispatch(setUserData({...userData , credits:result.data.creditsLeft}))
@@ -65,10 +66,7 @@ function Step1SetUp({ onStart }) {
            setLoading(false)
            onStart(result.data)
 
-        } catch (error) {
-            console.log(error)
-            setLoading(false)
-        }
+        } catch (error) { console.log(error); alert(error.response?.data?.message || "Failed to start interview"); setLoading(false); }
     }
     return (
         <motion.div
@@ -163,15 +161,43 @@ function Step1SetUp({ onStart }) {
 
 
                         </div>
+                        
+                        <div className="grid grid-cols-2 gap-4">
+                            <select value={mode}
+                                onChange={(e) => setMode(e.target.value)}
+                                className='w-full py-3 px-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition'>
 
-                        <select value={mode}
-                            onChange={(e) => setMode(e.target.value)}
-                            className='w-full py-3 px-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition'>
+                                <option value="Technical">Technical Interview</option>
+                                <option value="HR">HR Interview</option>
 
-                            <option value="Technical">Technical Interview</option>
-                            <option value="HR">HR Interview</option>
-
-                        </select>
+                            </select>
+                            
+                            <div className="flex items-center gap-2">
+                                <select value={[15, 30, 45, 60].includes(duration) ? duration : "custom"}
+                                    onChange={(e) => {
+                                        if (e.target.value !== "custom") setDuration(Number(e.target.value));
+                                        else setDuration(20); // Default custom value
+                                    }}
+                                    className='flex-1 py-3 px-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition'>
+                                    <option value={15}>15 Minutes</option>
+                                    <option value={30}>30 Minutes</option>
+                                    <option value={45}>45 Minutes</option>
+                                    <option value={60}>60 Minutes</option>
+                                    <option value="custom">Custom...</option>
+                                </select>
+                                {![15, 30, 45, 60].includes(duration) && (
+                                    <input 
+                                        type="number" 
+                                        min="5" 
+                                        max="120"
+                                        value={duration} 
+                                        onChange={(e) => setDuration(Number(e.target.value))}
+                                        className="w-20 py-3 px-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition"
+                                        placeholder="Min"
+                                    />
+                                )}
+                            </div>
+                        </div>
 
                         {!analysisDone && (
                             <motion.div

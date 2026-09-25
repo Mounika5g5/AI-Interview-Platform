@@ -332,6 +332,21 @@ function Step3Report({ report }) {
                     </div>
                   </div>
 
+                  <div className='bg-white border border-gray-200 p-4 rounded-lg mb-4'>
+                    <p className='text-xs text-gray-500 font-semibold mb-1'>
+                      {q.type === 'coding' ? 'Your Code:' : 'Your Answer:'}
+                    </p>
+                    <pre className='text-sm text-gray-700 whitespace-pre-wrap font-mono overflow-x-auto'>
+                      {q.answer || "No answer provided"}
+                    </pre>
+                    {q.type === 'coding' && q.codeSubmission?.testResults && (
+                       <div className='mt-4 p-3 bg-gray-900 rounded border border-gray-700'>
+                         <p className='text-xs text-green-400 font-semibold mb-1'>Execution Output:</p>
+                         <pre className='text-xs text-green-300 whitespace-pre-wrap font-mono'>{q.codeSubmission.testResults}</pre>
+                       </div>
+                    )}
+                  </div>
+
                   <div className='bg-green-50 border border-green-200 p-4 rounded-lg'>
                     <p className='text-xs text-green-600 font-semibold mb-1'>
                       AI Feedback

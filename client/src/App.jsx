@@ -11,7 +11,7 @@ import InterviewHistory from './pages/InterviewHistory'
 import Pricing from './pages/Pricing'
 import InterviewReport from './pages/InterviewReport'
 
-export const ServerUrl  = "https://three-interviewiq-1-vusb.onrender.com"
+export const ServerUrl  = "http://localhost:10000"
 
 function App() {
 

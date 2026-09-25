@@ -7,7 +7,7 @@ function Timer({ timeLeft, totalTime }) {
     <div className='w-20 h-20'>
         <CircularProgressbar
         value={percentage}
-        text={`${timeLeft}s`}
+        text={`${Math.floor(timeLeft / 60)}:${(timeLeft % 60).toString().padStart(2, '0')}`}
         styles={buildStyles({
           textSize: "28px",
           pathColor: "#10b981",

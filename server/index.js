@@ -11,7 +11,7 @@ import paymentRouter from "./routes/payment.route.js"
 
 const app = express()
 app.use(cors({
-    origin:"https://aiinterviewplatform-livid.vercel.app",
+    origin: ["https://aiinterviewplatform-livid.vercel.app", "http://localhost:5173"],
     credentials:true
 }))
 

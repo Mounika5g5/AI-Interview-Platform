@@ -1,6 +1,6 @@
 import axios from "axios"
 
-export const askAi = async (messages) => {
+export const askAi = async (messages, temperature = 0.8) => {
     try {
         if(!messages || !Array.isArray(messages) || messages.length === 0) {
             throw new Error("Messages array is empty.");
@@ -12,8 +12,7 @@ export const askAi = async (messages) => {
                 //model: "mistralai/mistral-7b-instruct:free",
               // model: "google/gemma-3-27b-it:free",
                 //model: "meta-llama/llama-3.3-70b-instruct:free",
-                
-                
+                temperature: temperature,
                 messages: messages
 
             },
