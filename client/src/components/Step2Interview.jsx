@@ -27,6 +27,7 @@ function Step2Interview({ interviewData, onFinish }) {
 
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [evalError, setEvalError] = useState("");
   let initialTimeLeft = 900;
   if (duration && startTime) {
     const end = new Date(startTime).getTime() + duration * 60000;
@@ -226,6 +227,7 @@ function Step2Interview({ interviewData, onFinish }) {
   const submitAnswer = async () => {
     if (isSubmitting) return;
     stopMic();
+    setEvalError("");
     setIsSubmitting(true);
 
     try {
@@ -246,24 +248,25 @@ function Step2Interview({ interviewData, onFinish }) {
       if (result.data.isFinished) {
         setIsFinishedState(true);
       }
-      setFeedback(result.data.feedback);
-      speakText(result.data.feedback);
+      const shortMsg = result.data.shortFeedback || result.data.feedback || "";
+      setFeedback(shortMsg);
+      speakText(shortMsg);
       setIsSubmitting(false);
     } catch (error) {
       console.log(error);
       setIsSubmitting(false);
-      setFeedback(
-        "An error occurred while evaluating your answer. Please try again or skip.",
-      );
-      speakText(
-        "An error occurred while evaluating your answer. Please try again.",
-      );
+      const friendlyMsg =
+        error.response?.data?.message ||
+        "An error occurred while evaluating your answer. Please try submitting again.";
+      setEvalError(friendlyMsg);
+      speakText(friendlyMsg);
     }
   };
 
   const handleNext = async () => {
     setAnswer("");
     setFeedback("");
+    setEvalError("");
 
     if (currentIndex + 1 >= localQuestions.length || isFinishedState) {
       finishInterview();
@@ -387,6 +390,15 @@ function Step2Interview({ interviewData, onFinish }) {
                 <div className="text-lg font-semibold text-gray-800 leading-relaxed">
                   {currentQuestion?.question}
                 </div>
+                {currentQuestion?.whyThisQuestion && (
+                  <p
+                    className="mt-2 text-xs sm:text-sm text-emerald-700 truncate"
+                    title={currentQuestion.whyThisQuestion}
+                  >
+                    <span className="font-semibold">Why this question:</span>{" "}
+                    {currentQuestion.whyThisQuestion}
+                  </p>
+                )}
               </div>
             )}
 
@@ -396,6 +408,12 @@ function Step2Interview({ interviewData, onFinish }) {
               value={answer}
               className="flex-1 min-h-[150px] bg-gray-100 p-6 rounded-2xl resize-none outline-none border border-gray-200 focus:ring-2 focus:ring-emerald-500 transition text-gray-800"
             />
+
+            {evalError && !feedback && (
+              <div className="mt-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm font-medium">
+                {evalError}
+              </div>
+            )}
 
             {!feedback ? (
               <div className="flex items-center gap-4 mt-6">

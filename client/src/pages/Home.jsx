@@ -174,7 +174,7 @@ function Home() {
                     image: evalImg,
                     icon: <BsBarChart size={20} />,
                     title: "AI Answer Evaluation",
-                    desc: "Scores communication, technical accuracy and confidence."
+                    desc: "Scores communication, technical accuracy and assertiveness."
                   },
                   {
                     image: resumeImg,
@@ -252,7 +252,7 @@ function Home() {
 
                   {
                     img: confidenceImg,
-                    title: "Confidence Detection",
+                    title: "Assertiveness Detection",
                     desc: "Basic tone and voice analysis insights."
                   },
                   {
