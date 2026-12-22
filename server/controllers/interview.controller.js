@@ -268,13 +268,7 @@ export const submitAnswer = async (req, res) => {
       evaluationContext = "The candidate ran out of time.";
     }
     else {
-        let aiEvaluationPrompt = `Question: ${question.question}\nAnswer: ${answer}`;
-        
-        // If it was a coding question, we receive code and output instead of just a verbal answer
-        if (question.type === "coding") {
-            const codeOutput = req.body.codeOutput || "";
-            aiEvaluationPrompt = `Coding Problem: ${question.codingDetails?.problemStatement}\n\nCandidate Code:\n${answer}\n\nExecution Output:\n${codeOutput}`;
-        }
+        const aiEvaluationPrompt = `Question: ${question.question}\nAnswer: ${answer}`;
 
         const messages = [
           {
@@ -283,9 +277,9 @@ export const submitAnswer = async (req, res) => {
 You are a professional human interviewer evaluating a candidate's answer in a real interview.
 Evaluate naturally and fairly.
 Score the answer in these areas (0 to 10):
-1. Confidence/Quality – For coding, is the code clean and well-structured? For speaking, does it sound confident?
-2. Communication/Approach – For coding, did they use a good algorithm? For speaking, is it clear?
-3. Correctness – Is the answer/code accurate and working?
+1. Confidence – Does the answer sound confident and assured?
+2. Communication – Is the explanation clear and well-structured?
+3. Correctness – Is the answer technically accurate?
 
 Calculate:
 finalScore = average of confidence, communication, and correctness.
@@ -317,14 +311,6 @@ Return ONLY valid JSON:
         question.score = parsed.finalScore;
         question.feedback = parsed.feedback;
         
-        if (question.type === "coding") {
-            question.codeSubmission = {
-                code: answer,
-                language: req.body.language || "java",
-                testResults: req.body.codeOutput
-            };
-        }
-        
         evaluationContext = `The candidate scored ${parsed.finalScore}/10.`;
     }
 
@@ -343,16 +329,7 @@ Return ONLY valid JSON:
         if (parsed.finalScore >= 8) newDifficulty = Math.min(5, newDifficulty + 1);
         else if (parsed.finalScore <= 4) newDifficulty = Math.max(1, newDifficulty - 1);
 
-        const qCount = interview.questions.length;
-        let nextType = "technical";
-        
-        if (interview.mode === "Technical" && (qCount + 1) % 3 === 0) {
-            nextType = "coding";
-        } else if (interview.mode === "HR") {
-            nextType = "behavioral";
-        } else {
-            nextType = "technical";
-        }
+        let nextType = interview.mode === "HR" ? "behavioral" : "technical";
 
         // Build interview history summary
         const historyStr = interview.questions.map((q, i) => `Q${i+1}: ${q.question} (Score: ${q.score}/10)`).join("\n");
@@ -379,7 +356,7 @@ Next question requirements:
 - Difficulty: ${newDifficulty} out of 5
 - Length: 15-25 words, single sentence. Do NOT number it.
 
-${nextType === "coding" ? "Generate a coding algorithm question. DO NOT JUST ASK FOR VERBAL EXPLANATION. IT MUST BE A CODING PROBLEM that requires writing code. Return a JSON object with: { 'type': 'coding', 'question': 'the short verbal transition', 'codingDetails': { 'problemStatement': 'Detailed problem statement with constraints and examples', 'starterCode': 'MUST contain import java.util.*; public class Main and public static void main(String[] args) with 3 System.out.println test cases testing the logic' } }" : "Generate a standard verbal question. Return a JSON object with: { 'type': 'verbal', 'question': 'The question text', 'topic': 'The specific topic this covers from the Topic Map' }"}
+Generate a standard verbal question. Return a JSON object with: { 'type': 'verbal', 'question': 'The question text', 'topic': 'The specific topic this covers from the Topic Map' }
 
 Return ONLY valid JSON matching the requested schema. No markdown blocks.
 `
@@ -410,12 +387,8 @@ Return ONLY valid JSON matching the requested schema. No markdown blocks.
           question: parsedNext.question,
           type: nextType,
           difficultyLevel: newDifficulty,
-          timeLimit: nextType === "coding" ? 600 : 120, // 10 minutes for coding, 2 mins for verbal
+          timeLimit: 120,
         };
-        
-        if (nextType === "coding" && parsedNext.codingDetails) {
-            nextQuestion.codingDetails = parsedNext.codingDetails;
-        }
 
         interview.questions.push(nextQuestion);
       }
