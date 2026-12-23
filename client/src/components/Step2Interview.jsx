@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import axios from "axios";
 import { ServerUrl } from "../App";
 import { BsArrowRight } from "react-icons/bs";
+import { createSpeechController } from "../utils/speechTranscript";
 
 function Step2Interview({ interviewData, onFinish }) {
   const { interviewId, questions, userName, duration, startTime } =
@@ -17,8 +18,10 @@ function Step2Interview({ interviewData, onFinish }) {
   const [isIntroPhase, setIsIntroPhase] = useState(true);
 
   const [isMicOn, setIsMicOn] = useState(true);
-  const recognitionRef = useRef(null);
+  const isMicOnRef = useRef(true);
+  const speechControllerRef = useRef(null);
   const [isAIPlaying, setIsAIPlaying] = useState(false);
+  const isAIPlayingRef = useRef(false);
 
   const [localQuestions, setLocalQuestions] = useState(questions || []);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -26,6 +29,7 @@ function Step2Interview({ interviewData, onFinish }) {
   const currentQuestion = localQuestions[currentIndex];
 
   const [answer, setAnswer] = useState("");
+  const answerRef = useRef("");
   const [feedback, setFeedback] = useState("");
   const [evalError, setEvalError] = useState("");
   let initialTimeLeft = 900;
@@ -110,7 +114,8 @@ function Step2Interview({ interviewData, onFinish }) {
         videoRef.current?.pause();
         if (videoRef.current) videoRef.current.currentTime = 0;
         setIsAIPlaying(false);
-        if (isMicOn) startMic();
+        isAIPlayingRef.current = false;
+        if (isMicOnRef.current) startMic();
         setTimeout(() => {
           setSubtitle("");
           resolve();
@@ -119,6 +124,7 @@ function Step2Interview({ interviewData, onFinish }) {
 
       utterance.onstart = () => {
         setIsAIPlaying(true);
+        isAIPlayingRef.current = true;
         stopMic();
         videoRef.current?.play();
       };
@@ -186,47 +192,58 @@ function Step2Interview({ interviewData, onFinish }) {
   }, [isIntroPhase, currentIndex]);
 
   useEffect(() => {
-    if (!("webkitSpeechRecognition" in window)) return;
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
 
-    const recognition = new window.webkitSpeechRecognition();
-    recognition.lang = "en-US";
-    recognition.continuous = true;
-    recognition.interimResults = false;
+    const controller = createSpeechController({
+      SpeechRecognitionCtor: SpeechRecognition,
+      lang: "en-US",
+      getInitialBaseText: () => answerRef.current,
+      canAutoRestart: () => isMicOnRef.current && !isAIPlayingRef.current,
+      onTranscriptChange: (nextDisplay) => {
+        answerRef.current = nextDisplay;
+        setAnswer(nextDisplay);
+      },
+    });
 
-    recognition.onresult = (event) => {
-      const transcript = event.results[event.results.length - 1][0].transcript;
+    controller.init();
+    speechControllerRef.current = controller;
 
-      setAnswer((prev) => prev + " " + transcript);
+    return () => {
+      controller.dispose();
+      if (speechControllerRef.current === controller) {
+        speechControllerRef.current = null;
+      }
     };
-
-    recognitionRef.current = recognition;
-  }, []);
+  }, [currentIndex]);
 
   const startMic = () => {
-    if (recognitionRef.current && !isAIPlaying) {
-      try {
-        recognitionRef.current.start();
-      } catch {}
+    if (speechControllerRef.current && !isAIPlayingRef.current) {
+      speechControllerRef.current.start();
     }
   };
 
   const stopMic = () => {
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
+    if (speechControllerRef.current) {
+      return speechControllerRef.current.stop();
     }
+    return answerRef.current;
   };
   const toggleMic = () => {
-    if (isMicOn) {
+    const nextMic = !isMicOn;
+    isMicOnRef.current = nextMic;
+    setIsMicOn(nextMic);
+    if (!nextMic) {
       stopMic();
     } else {
       startMic();
     }
-    setIsMicOn(!isMicOn);
   };
 
   const submitAnswer = async () => {
     if (isSubmitting) return;
-    stopMic();
+    const finalAnswer = stopMic();
     setEvalError("");
     setIsSubmitting(true);
 
@@ -236,7 +253,7 @@ function Step2Interview({ interviewData, onFinish }) {
         {
           interviewId,
           questionIndex: currentIndex,
-          answer,
+          answer: finalAnswer,
           timeTaken: currentQuestion.timeLimit - timeLeft,
         },
         { withCredentials: true },
@@ -264,6 +281,9 @@ function Step2Interview({ interviewData, onFinish }) {
   };
 
   const handleNext = async () => {
+    stopMic();
+    speechControllerRef.current?.resetAll();
+    answerRef.current = "";
     setAnswer("");
     setFeedback("");
     setEvalError("");
@@ -309,11 +329,7 @@ function Step2Interview({ interviewData, onFinish }) {
 
   useEffect(() => {
     return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-        recognitionRef.current.abort();
-      }
-
+      speechControllerRef.current?.dispose();
       window.speechSynthesis.cancel();
     };
   }, []);
@@ -404,7 +420,12 @@ function Step2Interview({ interviewData, onFinish }) {
 
             <textarea
               placeholder="Type your answer here or speak..."
-              onChange={(e) => setAnswer(e.target.value)}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                answerRef.current = nextVal;
+                speechControllerRef.current?.setManualText(nextVal);
+                setAnswer(nextVal);
+              }}
               value={answer}
               className="flex-1 min-h-[150px] bg-gray-100 p-6 rounded-2xl resize-none outline-none border border-gray-200 focus:ring-2 focus:ring-emerald-500 transition text-gray-800"
             />

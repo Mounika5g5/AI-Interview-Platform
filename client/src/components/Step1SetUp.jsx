@@ -19,6 +19,9 @@ function Step1SetUp({ onStart }) {
     const [experience, setExperience] = useState("");
     const [mode, setMode] = useState("Technical");
     const [duration, setDuration] = useState(15);
+    const [isCustomDuration, setIsCustomDuration] = useState(false);
+    const [durationError, setDurationError] = useState("");
+    const [showDurationPopup, setShowDurationPopup] = useState(false);
     const [resumeFile, setResumeFile] = useState(null);
     const [loading, setLoading] = useState(false);
     const [projects, setProjects] = useState([]);
@@ -56,9 +59,20 @@ function Step1SetUp({ onStart }) {
     }
 
     const handleStart = async () => {
+        const numericDuration = Number(duration);
+        if (!Number.isFinite(numericDuration) || numericDuration < 5) {
+            setDurationError("Minimum interview duration is 5 minutes.");
+            return;
+        }
+        if (numericDuration > 60) {
+            setDurationError("Custom duration cannot exceed 60 minutes.");
+            setShowDurationPopup(true);
+            return;
+        }
+        setDurationError("");
         setLoading(true)
         try {
-           const result = await axios.post(ServerUrl + "/api/interview/start" , {role, experience, mode , resumeText, projects, skills, duration } , {withCredentials:true}) 
+           const result = await axios.post(ServerUrl + "/api/interview/start" , {role, experience, mode , resumeText, projects, skills, duration: numericDuration } , {withCredentials:true}) 
            console.log(result.data)
            if(userData){
             dispatch(setUserData({...userData , credits:result.data.creditsLeft}))
@@ -172,29 +186,60 @@ function Step1SetUp({ onStart }) {
 
                             </select>
                             
-                            <div className="flex items-center gap-2">
-                                <select value={[15, 30, 45, 60].includes(duration) ? duration : "custom"}
-                                    onChange={(e) => {
-                                        if (e.target.value !== "custom") setDuration(Number(e.target.value));
-                                        else setDuration(20); // Default custom value
-                                    }}
-                                    className='flex-1 py-3 px-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition'>
-                                    <option value={15}>15 Minutes</option>
-                                    <option value={30}>30 Minutes</option>
-                                    <option value={45}>45 Minutes</option>
-                                    <option value={60}>60 Minutes</option>
-                                    <option value="custom">Custom...</option>
-                                </select>
-                                {![15, 30, 45, 60].includes(duration) && (
-                                    <input 
-                                        type="number" 
-                                        min="5" 
-                                        max="120"
-                                        value={duration} 
-                                        onChange={(e) => setDuration(Number(e.target.value))}
-                                        className="w-20 py-3 px-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition"
-                                        placeholder="Min"
-                                    />
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <select value={isCustomDuration ? "custom" : duration}
+                                        onChange={(e) => {
+                                            if (e.target.value !== "custom") {
+                                                setIsCustomDuration(false);
+                                                setDuration(Number(e.target.value));
+                                                setDurationError("");
+                                            } else {
+                                                setIsCustomDuration(true);
+                                                setDuration(20); // Default custom value
+                                                setDurationError("");
+                                            }
+                                        }}
+                                        className='flex-1 py-3 px-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition'>
+                                        <option value={15}>15 Minutes</option>
+                                        <option value={30}>30 Minutes</option>
+                                        <option value={45}>45 Minutes</option>
+                                        <option value={60}>60 Minutes</option>
+                                        <option value="custom">Custom...</option>
+                                    </select>
+                                    {isCustomDuration && (
+                                        <input 
+                                            type="number" 
+                                            min="5" 
+                                            max="60"
+                                            value={duration} 
+                                            onChange={(e) => {
+                                                const rawVal = e.target.value;
+                                                if (rawVal === "") {
+                                                    setDuration("");
+                                                    setDurationError("Please enter a duration between 5 and 60 minutes.");
+                                                    return;
+                                                }
+                                                const val = Number(rawVal);
+                                                setDuration(val);
+                                                if (val > 60) {
+                                                    setDurationError("Custom duration cannot exceed 60 minutes.");
+                                                    setShowDurationPopup(true);
+                                                } else if (val < 5) {
+                                                    setDurationError("Minimum interview duration is 5 minutes.");
+                                                } else {
+                                                    setDurationError("");
+                                                }
+                                            }}
+                                            className={`w-20 py-3 px-4 border rounded-xl focus:ring-2 outline-none transition ${durationError ? "border-red-400 focus:ring-red-400" : "border-gray-200 focus:ring-green-500"}`}
+                                            placeholder="Min"
+                                        />
+                                    )}
+                                </div>
+                                {durationError && (
+                                    <p className="text-xs text-red-600 font-medium mt-1.5">
+                                        {durationError}
+                                    </p>
                                 )}
                             </div>
                         </div>
@@ -277,7 +322,7 @@ function Step1SetUp({ onStart }) {
 
                         <motion.button
                         onClick={handleStart}
-                            disabled={!role || !experience || loading}
+                            disabled={!role || !experience || loading || Boolean(durationError)}
                             whileHover={{ scale: 1.03 }}
                             whileTap={{ scale: 0.95 }}
                             className='w-full disabled:bg-gray-600 bg-green-600 hover:bg-green-700 text-white py-3 rounded-full text-lg font-semibold transition duration-300 shadow-md'>
@@ -289,6 +334,33 @@ function Step1SetUp({ onStart }) {
 
                 </motion.div>
             </div>
+
+            {showDurationPopup && (
+                <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+                    <motion.div
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-gray-200 text-center"
+                    >
+                        <h3 className="text-lg font-bold text-gray-900 mb-2">
+                            Time Limit Exceeded
+                        </h3>
+                        <p className="text-sm text-gray-600 mb-6">
+                            Custom interview time cannot exceed 60 minutes. Please enter a duration between 5 and 60 minutes.
+                        </p>
+                        <button
+                            onClick={() => {
+                                setShowDurationPopup(false);
+                                setDuration(60);
+                                setDurationError("");
+                            }}
+                            className="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-semibold transition"
+                        >
+                            OK
+                        </button>
+                    </motion.div>
+                </div>
+            )}
 
         </motion.div>
     )

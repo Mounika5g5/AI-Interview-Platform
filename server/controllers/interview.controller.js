@@ -122,6 +122,10 @@ export const startInterview = async (req, res) => {
       return res.status(400).json({ message: "Role, Experience and Mode are required." })
     }
 
+    if (!Number.isFinite(duration) || duration < 5 || duration > 60) {
+      return res.status(400).json({ message: "Interview duration must be between 5 and 60 minutes." })
+    }
+
     const user = await User.findById(req.userId)
 
     if (!user) {
